@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>サンプル：GASのスクリプト｜岩本 光平 / KOHEI IWAMOTO</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header class="site">
+  <div class="wrap">
+    <a class="brand" href="../">岩本 光平<small>KOHEI IWAMOTO</small></a>
+    <nav class="site">
+      <a href="../#services">サービス</a>
+      <a href="../#works">実績</a>
+      <a href="./">サンプル</a>
+      <a href="../#contact">連絡</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <div class="wrap">
+    <div class="note">自主制作のサンプルです。架空のタスク表を使った例です。</div>
+
+    <h1>締切を過ぎたタスクを、担当者ごとに毎朝メールで知らせる</h1>
+
+    <h2>できること</h2>
+    <p>Googleスプレッドシートのタスク表を毎朝チェックし、<strong>締切を過ぎていて、まだ完了していないタスク</strong>を担当者ごとにまとめて、1人1通のメールで知らせます。</p>
+    <ul>
+      <li>担当者ごとに1通にまとめるので、通知が何通も届きません</li>
+      <li>締切から何日過ぎているかも書くので、優先順位がつけやすくなります</li>
+      <li>遅れているタスクがない人には、メールを送りません</li>
+    </ul>
+
+    <h2>使うタスク表</h2>
+    <p>シート名「タスク」に、1行目を見出しとして次の列を用意します。</p>
+    <table>
+      <thead><tr><th>A列</th><th>B列</th><th>C列</th><th>D列</th><th>E列</th></tr></thead>
+      <tbody>
+        <tr><td>タスク名</td><td>担当者</td><td>メールアドレス</td><td>締切（日付）</td><td>状態（未着手・作業中・完了）</td></tr>
+      </tbody>
+    </table>
+
+    <h2>スクリプト</h2>
+<pre><code>/**
+ * 締切を過ぎた未完了タスクを、担当者ごとに1通のメールで知らせる。
+ * 毎朝のトリガーから呼び出す。
+ */
+const SHEET_NAME = 'タスク';
+const DONE_STATUS = '完了';
+
+function notifyOverdueTasks() {
+  const sheet = SpreadsheetApp.getActive().getSheetByName(SHEET_NAME);
+  if (!sheet) throw new Error('シート「' + SHEET_NAME + '」が見つかりません');
+
+  const rows = sheet.getDataRange().getValues().slice(1); // 1行目は見出し
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  // 担当者のメールアドレスごとに、遅れているタスクを集める
+  const byOwner = {};
+  rows.forEach(function (row) {
+    const [task, owner, email, due, status] = row;
+    if (!task || !email || !(due instanceof Date)) return;
+    if (status === DONE_STATUS) return;
+
+    const dueDay = new Date(due);
+    dueDay.setHours(0, 0, 0, 0);
+    if (dueDay &gt;= today) return; // まだ締切前
+
+    const daysLate = Math.round((today - dueDay) / (24 * 60 * 60 * 1000));
+    if (!byOwner[email]) byOwner[email] = { owner: owner, tasks: [] };
+    byOwner[email].tasks.push({ task: task, due: dueDay, daysLate: daysLate });
+  });
+
+  // 1人1通でメールを送る
+  Object.keys(byOwner).forEach(function (email) {
+    const item = byOwner[email];
+    item.tasks.sort(function (a, b) { return b.daysLate - a.daysLate; });
+
+    const lines = item.tasks.map(function (t) {
+      const dueText = Utilities.formatDate(t.due, 'Asia/Tokyo', 'M月d日');
+      return '・' + t.task + '（締切 ' + dueText + '、' + t.daysLate + '日経過）';
+    });
+
+    const body = [
+      item.owner + ' さん',
+      '',
+      '締切を過ぎているタスクが ' + item.tasks.length + ' 件あります。',
+      '',
+      lines.join('\n'),
+      '',
+      '対応の見通しが変わった場合は、タスク表の締切を更新してください。',
+      SpreadsheetApp.getActive().getUrl()
+    ].join('\n');
+
+    MailApp.sendEmail(email, '【タスク】締切を過ぎたタスクが ' + item.tasks.length + ' 件あります', body);
+  });
+}
+
+/**
+ * 最初に1回だけ実行する：毎朝8時台に notifyOverdueTasks を動かすトリガーを作る。
+ */
+function createMorningTrigger() {
+  ScriptApp.getProjectTriggers()
+    .filter(function (t) { return t.getHandlerFunction() === 'notifyOverdueTasks'; })
+    .forEach(function (t) { ScriptApp.deleteTrigger(t); });
+
+  ScriptApp.newTrigger('notifyOverdueTasks')
+    .timeBased()
+    .everyDays(1)
+    .atHour(8)
+    .create();
+}</code></pre>
+
+    <h2>導入の手順</h2>
+    <ol>
+      <li>タスク表のスプレッドシートで「拡張機能」→「Apps Script」を開き、上のスクリプトを貼り付けて保存します。</li>
+      <li><code>createMorningTrigger</code> を1回だけ実行し、表示される権限の確認を許可します。</li>
+      <li>以後は毎朝8時台に自動でチェックされ、遅れているタスクがある担当者にだけメールが届きます。</li>
+    </ol>
+    <p class="lead">Gmail の1日の送信数には上限があります。担当者が多い場合は、上限を確認したうえで運用してください。</p>
+
+    <p><a href="./">← サンプル一覧に戻る</a></p>
+  </div>
+</main>
+
+<footer class="site">
+  <div class="wrap">© 岩本 光平 / KOHEI IWAMOTO</div>
+</footer>
+</body>
+</html>
