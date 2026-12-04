@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>サンプル：GASのスクリプト｜岩本 光平 / KOHEI IWAMOTO</title>
-<link rel="stylesheet" href="../style.css?v=2">
+<link rel="stylesheet" href="../style.css?v=3">
 </head>
 <body>
 <header class="site">
@@ -24,6 +24,10 @@
     <div class="note">自主制作のサンプルです。架空のタスク表を使った例です。</div>
 
     <h1>締切を過ぎたタスクを、担当者ごとに毎朝メールで知らせる</h1>
+    <dl class="brief">
+      <div><dt>想定した依頼</dt><dd>スプレッドシートで管理しているタスクのうち、締切を過ぎたものを担当者に自動で知らせたい</dd></div>
+      <div><dt>工夫した点</dt><dd>1人に何通も届かないよう、担当者ごとに1通にまとめました。遅れが大きい順に並べ、遅れていない人には送りません。トリガーを作り直しても二重に動かないようにしています</dd></div>
+    </dl>
 
     <h2>できること</h2>
     <p>Googleスプレッドシートのタスク表を毎朝チェックし、<strong>締切を過ぎていて、まだ完了していないタスク</strong>を担当者ごとにまとめて、1人1通のメールで知らせます。</p>
@@ -39,8 +43,25 @@
       <thead><tr><th>A列</th><th>B列</th><th>C列</th><th>D列</th><th>E列</th></tr></thead>
       <tbody>
         <tr><td>タスク名</td><td>担当者</td><td>メールアドレス</td><td>締切（日付）</td><td>状態（未着手・作業中・完了）</td></tr>
+        <tr><td>見積書の送付</td><td>山田</td><td>yamada@example.com</td><td>2026/12/01</td><td>作業中</td></tr>
+        <tr><td>請求書の確認</td><td>山田</td><td>yamada@example.com</td><td>2026/12/03</td><td>未着手</td></tr>
+        <tr><td>議事録の共有</td><td>中村</td><td>nakamura@example.com</td><td>2026/12/02</td><td>完了</td></tr>
       </tbody>
     </table>
+
+    <h2>届くメールの例</h2>
+    <p>12月4日の朝、上のタスク表で動かすと、山田さんにだけ次のメールが届きます（中村さんのタスクは完了しているので、送りません）。</p>
+<pre>件名：【タスク】締切を過ぎたタスクが 2 件あります
+
+山田 さん
+
+締切を過ぎているタスクが 2 件あります。
+
+・見積書の送付（締切 12月1日、3日経過）
+・請求書の確認（締切 12月3日、1日経過）
+
+対応の見通しが変わった場合は、タスク表の締切を更新してください。
+https://docs.google.com/spreadsheets/d/...</pre>
 
     <h2>スクリプト</h2>
 <pre><code>/**
@@ -80,7 +101,7 @@ function notifyOverdueTasks() {
     item.tasks.sort(function (a, b) { return b.daysLate - a.daysLate; });
 
     const lines = item.tasks.map(function (t) {
-      const dueText = Utilities.formatDate(t.due, 'Asia/Tokyo', 'M月d日');
+      const dueText = Utilities.formatDate(t.due, Session.getScriptTimeZone(), 'M月d日');
       return '・' + t.task + '（締切 ' + dueText + '、' + t.daysLate + '日経過）';
     });
 
@@ -120,9 +141,12 @@ function createMorningTrigger() {
       <li><code>createMorningTrigger</code> を1回だけ実行し、表示される権限の確認を許可します。</li>
       <li>以後は毎朝8時台に自動でチェックされ、遅れているタスクがある担当者にだけメールが届きます。</li>
     </ol>
-    <p class="lead">Gmail の1日の送信数には上限があります。担当者が多い場合は、上限を確認したうえで運用してください。</p>
+    <p class="lead">Apps Script から送れるメールの数には1日あたりの上限があります（Googleアカウントの種類によって異なります）。担当者が多い場合は、上限を確認したうえで運用してください。</p>
 
-    <p><a href="./">← サンプル一覧に戻る</a></p>
+    <div class="cta">
+      <p>同じようなお仕事のご相談は、<strong>ランサーズ</strong>または<strong>クラウドワークス</strong>のメッセージからお気軽にどうぞ。</p>
+      <p><a href="./">← サンプル一覧に戻る</a>　<a href="../#services">サービスと料金の目安を見る</a></p>
+    </div>
   </div>
 </main>
 

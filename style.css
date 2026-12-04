@@ -60,3 +60,13 @@ footer.site { border-top: 1px solid var(--line); color: var(--sub); font-size: .
   nav.site a { margin-left: 0; margin-right: 14px; }
   th, td { padding: 8px; }
 }
+.brief { margin: 18px 0 28px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 10px; display: grid; gap: 8px; font-size: .93em; }
+.brief div { display: grid; grid-template-columns: 7.5em 1fr; gap: 12px; }
+.brief dt { color: var(--accent); font-weight: 600; }
+.brief dd { margin: 0; }
+details.raw { margin: 0 0 24px; }
+details.raw summary { cursor: pointer; color: var(--accent); font-size: .93em; }
+details.raw pre { margin-top: 10px; }
+.cta { margin-top: 48px; padding: 18px 20px; background: var(--soft); border-radius: 10px; }
+.cta p:last-child { margin-bottom: 0; }
+@media (max-width: 560px) { .brief div { grid-template-columns: 1fr; gap: 0; } }
